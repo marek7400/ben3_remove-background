@@ -4,6 +4,14 @@ MODEL: https://huggingface.co/PramaLLC/BEN3
 
 Usuwanie tła ze zdjęć na CPU. Tylko obrazy, bez wideo. Interfejs www z suwakiem przed / po, Feather, ręczną edycją pędzlem i przełącznikiem języka PL / EN.
 
+<img width="1200" height="1470" alt="b1" src="https://github.com/user-attachments/assets/a37eb496-fb60-404c-8602-37d7e2d188a9" />
+
+<br><br>
+
+<img width="1200" height="1657" alt="b2" src="https://github.com/user-attachments/assets/f389c90f-2ff3-4b2d-9efa-34f0bdca7f87" />
+
+<br><br>
+
 [Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 [Flask](https://img.shields.io/badge/Flask-3.x-black)
 [CPU](https://img.shields.io/badge/CPU-only-green)
