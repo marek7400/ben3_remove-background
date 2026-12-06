@@ -2,7 +2,9 @@
 
 MODEL: https://huggingface.co/PramaLLC/BEN3 (465MB)
 
-Usuwanie tła ze zdjęć na CPU. Tylko obrazy, bez wideo. Interfejs www z suwakiem przed / po, Feather, ręczną edycją pędzlem i przełącznikiem języka PL / EN.
+Usuwanie tła ze zdjęć na CPU. Tylko obrazy, bez wideo. -SPECJALNA MOJA WERSJA (oryginał ma wsparcie GPU i usuwanie tła z wideo)
+
+Interfejs www z suwakiem przed / po, Feather, ręczną edycją pędzlem i przełącznikiem języka PL / EN.
 
 <img width="1200" height="1470" alt="b1" src="https://github.com/user-attachments/assets/a37eb496-fb60-404c-8602-37d7e2d188a9" />
 
