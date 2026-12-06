@@ -1,6 +1,6 @@
 # BEN3 — Usuwanie tła ze zdjęć (CPU, Flask)
 
-MODEL: https://huggingface.co/PramaLLC/BEN3
+MODEL: https://huggingface.co/PramaLLC/BEN3 (465MB)
 
 Usuwanie tła ze zdjęć na CPU. Tylko obrazy, bez wideo. Interfejs www z suwakiem przed / po, Feather, ręczną edycją pędzlem i przełącznikiem języka PL / EN.
 
