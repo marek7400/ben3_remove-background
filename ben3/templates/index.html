@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BEN3 — Usuwanie tła (CPU)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #0f0f12; color: #fff; margin: 0; padding: 24px; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  p.sub { color: #a1a1aa; margin: 0 0 24px; }
+  .drop { border: 2px dashed #3f3f46; border-radius: 16px; padding: 36px 20px; text-align: center; cursor: pointer; background: #18181b; }
+  .drop.dragover { border-color: #fff; background: #27272a; }
+  .drop input { display: none; }
+  .drop b { font-size: 18px; }
+  .drop span { color: #a1a1aa; display: block; margin-top: 6px; font-size: 14px; }
+  .drop img { max-width: 220px; max-height: 160px; border-radius: 10px; display: none; margin: 14px auto 0; }
+  .actions { display: flex; gap: 12px; margin: 18px 0 10px; flex-wrap: wrap; }
+  button { border: 0; border-radius: 10px; padding: 12px 20px; font-weight: 700; cursor: pointer; font-size: 15px; }
+  .primary { background: #fff; color: #000; flex: 1; min-width: 180px; }
+  .primary:disabled { opacity: .5; cursor: wait; }
+  .ghost { background: #27272a; color: #fff; }
+  .ghost.active { background: #fff; color: #000; }
+  .ghost:disabled { opacity: .35; cursor: not-allowed; }
+  .reset-btn { background: #7f1d1d; color: #fff; }
+  .delete-btn { background: #b45309; color: #fff; }
+  .outputs-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; align-items: center; }
+  .outputs-label { font-size: 13px; color: #a1a1aa; width: 100%; }
+  .view-opt { display: flex; align-items: center; gap: 8px; background: #27272a; border-radius: 10px; padding: 6px 8px 6px 10px; }
+  .view-opt input[type="checkbox"] { width: 20px; height: 20px; accent-color: #fff; cursor: pointer; margin: 0; }
+  .view-opt button { padding: 8px 14px; font-size: 14px; }
+  .view-opt.off { opacity: .55; }
+  .edit-btn { background: #1e40af; color: #fff; }
+  .edit-btn.active { background: #fff; color: #000; }
+  .lang-btn.active { background: #fff !important; color: #000 !important; }
+  .feather-row { display: flex; gap: 16px; flex-wrap: wrap; background: #18181b; border-radius: 12px; padding: 12px 14px; margin: 0 0 10px; align-items: center; }
+  .feather-item { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 260px; }
+  .feather-item label { font-size: 14px; font-weight: 700; white-space: nowrap; }
+  .feather-item label small { display: block; font-weight: 400; color: #a1a1aa; font-size: 12px; }
+  .feather-item input[type="range"] { flex: 1; accent-color: #fff; cursor: pointer; }
+  .feather-val { font-weight: 800; min-width: 42px; text-align: center; background: #27272a; border-radius: 8px; padding: 6px 8px; font-size: 14px; }
+  .preset { background: #27272a; color: #fff; padding: 6px 12px; font-size: 13px; border-radius: 8px; }
+  .preset.active { background: #fff; color: #000; }
+  .panel { display: none; background: #18181b; border-radius: 16px; padding: 16px; }
+  .panel.show { display: block; }
+  .checker { background-image: conic-gradient(#3a3a3e 0 25%, #1c1c1f 0 50%, #3a3a3e 0 75%, #1c1c1f 0); background-size: 20px 20px; border-radius: 12px; overflow: hidden; }
+  .compare { position: relative; width: 100%; aspect-ratio: 4/3; cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .compare-inner { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; background: #000; }
+  .compare-inner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+  .fg-wrapper { position: absolute; inset: 0; background-image: conic-gradient(#3a3a3e 0 25%, #1c1c1f 0 50%, #3a3a3e 0 75%, #1c1c1f 0); background-size: 20px 20px; clip-path: inset(0 50% 0 0); pointer-events: none; }
+  .fg-wrapper img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .divider { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: #fff; transform: translateX(-50%); z-index: 10; pointer-events: none; }
+  .handle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 36px; height: 36px; background: #fff; color: #000; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; box-shadow: 0 4px 20px rgba(0,0,0,.6), 0 0 0 4px rgba(255,255,255,.25); cursor: grab; z-index: 11; touch-action: none; }
+  .handle:active { cursor: grabbing; transform: translate(-50%, -50%) scale(1.08); }
+  .labels { display: flex; justify-content: space-between; font-size: 13px; color: #a1a1aa; margin-top: 10px; }
+  .labels b { color: #fff; }
+  .downloads { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .downloads a { background: #27272a; color: #fff; text-decoration: none; padding: 10px 16px; border-radius: 10px; font-weight: 600; font-size: 14px; }
+  .downloads a.disabled { opacity: .35; pointer-events: none; }
+  #status { color: #fbbf24; font-size: 14px; margin-top: 10px; min-height: 20px; }
+  .single-img { width: 100%; max-height: 520px; object-fit: contain; display: none; }
+  .single-img.show { display: block; }
+  .hint { background: #27272a; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #d4d4d8; margin-top: 12px; }
+  /* EDYCJA - MALOWANIE BEZPOŚREDNIO NA WYNIKU */
+  .edit-panel { display: none; }
+  .edit-panel.show { display: block; }
+  .edit-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #27272a; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .tool-btn { padding: 10px 16px; font-size: 14px; }
+  .tool-btn.active-remove { background: #ef4444; color: #fff; box-shadow: 0 0 0 3px rgba(239,68,68,.4); }
+  .tool-btn.active-restore { background: #22c55e; color: #000; box-shadow: 0 0 0 3px rgba(34,197,94,.4); }
+  .brush-wrap { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; }
+  .brush-wrap input[type="range"] { flex: 1; accent-color: #fff; }
+  .edit-canvas-wrap { position: relative; border-radius: 12px; overflow: hidden; background-image: conic-gradient(#3a3a3e 0 25%, #1c1c1f 0 50%, #3a3a3e 0 75%, #1c1c1f 0); background-size: 20px 20px; max-height: 620px; display: flex; justify-content: center; }
+  .edit-canvas-inner { position: relative; line-height: 0; }
+  .edit-layer { display: block; max-width: 100%; max-height: 620px; width: auto; height: auto; }
+  #editCanvas { cursor: none; background: transparent; }
+  #overlayCanvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+  #brushCursor { position: absolute; pointer-events: none; border-radius: 50%; border: 2px solid #ef4444; background: rgba(239,68,68,.18); transform: translate(-50%,-50%); display: none; z-index: 10; box-shadow: 0 0 0 1px rgba(255,255,255,.7), inset 0 0 0 1px rgba(255,255,255,.4); }
+  #brushCursor::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; transform: translate(-50%,-50%); background: #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+  .edit-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .save-edit { background: #22c55e; color: #000; }
+  .clear-edit { background: #52525b; color: #fff; }
+  .undo-edit { background: #3f3f46; color: #fff; }
+  .edit-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: #d4d4d8; margin-top: 10px; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+    <div>
+      <h1 data-i18n="title">BEN3 — usuwanie tła</h1>
+      <p class="sub" data-i18n="subtitle">Tylko zdjęcia • Tylko CPU</p>
+    </div>
+    <div style="display:flex;gap:6px;background:#27272a;border-radius:10px;padding:4px;">
+      <button id="langPL" style="padding:8px 14px;font-size:14px;background:#fff;color:#000;">PL</button>
+      <button id="langEN" style="padding:8px 14px;font-size:14px;background:transparent;color:#fff;">EN</button>
+    </div>
+  </div>
+  <div class="drop" id="drop">
+    <input type="file" id="file" accept="image/*">
+    <b id="dropTitle" data-i18n="dropTitle">Przeciągnij zdjęcie tutaj albo kliknij</b>
+    <span>JPG / PNG / WEBP • max 20 MB</span>
+    <img id="preview" alt="">
+  </div>
+  <div class="actions">
+    <button class="primary" id="runBtn" disabled data-i18n="runBtn">Ładowanie modelu...</button>
+    <button class="reset-btn" id="resetBtn" data-i18n="resetBtn">⟲ RESET</button>
+    <button class="delete-btn" id="deleteBtn" data-i18n="deleteBtn">🗑 USUŃ WYNIKI</button>
+  </div>
+  <div class="outputs-row">
+    <div class="outputs-label" data-i18n="outputsLabel">Zaznacz, które outputy mają zostać utworzone (tworzone tylko zaznaczone):</div>
+    <button class="ghost active" id="viewCompare" data-i18n="viewCompare">Suwak przed / po</button>
+    <div class="view-opt" id="optFg"><input type="checkbox" id="chkFg" checked><button class="ghost" id="viewFg" data-i18n="viewFg">WYNIK</button></div>
+    <div class="view-opt" id="optMask"><input type="checkbox" id="chkMask"><button class="ghost" id="viewMask" data-i18n="viewMask">MASKA</button></div>
+    <div class="view-opt" id="optWhite"><input type="checkbox" id="chkWhite"><button class="ghost" id="viewWhite" data-i18n="viewWhite">NA BIAŁYM</button></div>
+    <button class="edit-btn" id="viewEdit" data-i18n="viewEdit">✎ EDYCJA</button>
+  </div>
+  <div class="feather-row">
+    <div class="feather-item"><label><span data-i18n="featherLabel">Feather</span><small data-i18n="featherSmall">miękkość krawędzi</small></label><input type="range" id="feather" min="0" max="30" step="0.5" value="2"><span class="feather-val" id="featherVal">2.0 px</span></div>
+    <div class="feather-item"><label><span data-i18n="dilateLabel">Rozszerz maskę</span><small data-i18n="dilateSmall">chwytaj włosy</small></label><input type="range" id="dilate" min="-6" max="15" step="1" value="1"><span class="feather-val" id="dilateVal">+1 px</span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="preset" id="presetSharp" data-i18n="presetSharp">Ostre • 0</button><button class="preset active" id="presetStd" data-i18n="presetStd">Standard • 2</button><button class="preset" id="presetHair" data-i18n="presetHair">Włosy • 4</button></div>
+  </div>
+  <div id="status">Łączę z serwerem...</div>
+  <div class="panel" id="panel">
+    <div id="compareWrap">
+      <div class="compare" id="compare"><div class="compare-inner"><img id="imgOrig" src="" alt="Oryginał" draggable="false"><div id="fgWrapper" class="fg-wrapper"><img id="imgFg" src="" alt="Bez tła" draggable="false"></div></div><div class="divider" id="divider"></div><div class="handle" id="handle">↔</div></div>
+      <div class="labels"><span>← <b>Bez tła</b></span><span><b>Oryginał</b> →</span></div>
+      <div class="hint">Złap kółko ↔ i dociągnij do samego końca — do 0% i do 100%. Podwójne kliknięcie na zdjęciu wraca na środek.</div>
+    </div>
+    <div class="checker"><img id="singleImg" class="single-img" src="" alt=""></div>
+    <div class="edit-panel" id="editPanel">
+      <div class="edit-toolbar">
+        <button class="tool-btn active-remove" id="toolRemove" data-i18n="toolRemove">🟥 Usuń — maluj co ma zniknąć</button>
+        <button class="tool-btn" id="toolRestore" data-i18n="toolRestore">🟩 Przywróć — maluj co ma wrócić</button>
+        <div class="brush-wrap"><label style="font-size:14px;font-weight:700;white-space:nowrap;">Pędzel</label><input type="range" id="brushSize" min="5" max="360" step="1" value="40"><span class="feather-val" id="brushVal">40 px</span></div>
+        <div class="brush-wrap" style="min-width:200px;flex:0.7;"><label style="font-size:14px;font-weight:700;white-space:nowrap;">Twardość</label><input type="range" id="hardness" min="0" max="100" step="1" value="100"><span class="feather-val" id="hardnessVal">100%</span></div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="showOverlay" checked> Pokaż czerwony ślad</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="showOrigGhost"> Pokaż oryginał jako duch (do porównania)</label>
+      </div>
+      <div class="edit-canvas-wrap">
+        <div class="edit-canvas-inner" id="editInner">
+          <canvas id="editCanvas" class="edit-layer"></canvas>
+          <canvas id="overlayCanvas" class="edit-layer"></canvas>
+          <div id="brushCursor"></div>
+        </div>
+      </div>
+      <div class="edit-legend"><span><b>Twardość 100%</b> = ostra krawędź, zamalowuje za 1 razem (szybko)</span><span><b>Twardość 0%</b> = miękka krawędź, jak Feather - trzeba jechać 2-3 razy</span><span><span class="dot" style="background:#ef4444;"></span> Czerwony ślad = to zniknie</span><span><span class="dot" style="background:#22c55e;"></span> Zielone kółko = Przywróć</span><span>⬤ Kółko = rozmiar pędzla</span><span>Na starcie w EDYCJI widzisz WYNIK na szachownicy, NIE oryginał</span></div>
+      <div class="hint">Malujesz BEZPOŚREDNIO na WYNIKU. <b>Przywróć</b> bierze piksele z ORYGINAŁU, więc przywróci też to co model wyciął. <b>Twardość 100%</b> = zamalowuje / przywraca od razu, ostro. <b>Twardość 20-40%</b> = miękko, do włosów i przejść. <b>Usuń</b> = fragment znika i widać szachownicę + czerwony ślad. <b>Przywróć</b> = fragment wraca z WYNIKU (nie z tła). Na końcu <b>Zapisz edycję</b>.</div>
+      <div class="edit-actions"><button class="save-edit" id="saveEditBtn" data-i18n="saveEditBtn">✓ Zapisz edycję jako nowy WYNIK</button><button class="undo-edit" id="undoEditBtn" data-i18n="undoEditBtn">↩ Cofnij ostatnie pociągnięcie</button><button class="clear-edit" id="clearEditBtn" data-i18n="clearEditBtn">Wyczyść poprawki</button></div>
+    </div>
+    <div class="downloads"><a id="dlFg" href="#" download="foreground.png">⬇ Pobierz WYNIK (PNG bez tła)</a><a id="dlMask" href="#" download="mask.png">⬇ Pobierz MASKĘ</a><a id="dlOrig" href="#" download="oryginal.png">⬇ Pobierz oryginał</a><a id="dlWhite" href="#" download="white.png">⬇ Pobierz NA BIAŁYM</a></div>
+  </div>
+</div>
+<script>
+
+// ===== I18N PL / EN =====
+const I18N = {
+  pl: {
+    title: "BEN3 — usuwanie tła",
+    subtitle: "Tylko zdjęcia • Tylko CPU",
+    dropTitle: "Przeciągnij zdjęcie tutaj albo kliknij",
+    runBtn: "Usuń tło",
+    runBtnLoading: "Ładowanie modelu...",
+    resetBtn: "⟲ RESET",
+    deleteBtn: "🗑 USUŃ WYNIKI",
+    viewCompare: "Suwak przed / po",
+    viewFg: "WYNIK",
+    viewMask: "MASKA",
+    viewWhite: "NA BIAŁYM",
+    viewEdit: "✎ EDYCJA",
+    presetSharp: "Ostre • 0",
+    presetStd: "Standard • 2",
+    presetHair: "Włosy • 4",
+    toolRemove: "🟥 Usuń — maluj co ma zniknąć",
+    toolRestore: "🟩 Przywróć — maluj co ma wrócić",
+    saveEditBtn: "✓ Zapisz edycję jako nowy WYNIK",
+    undoEditBtn: "↩ Cofnij ostatnie pociągnięcie",
+    clearEditBtn: "Wyczyść poprawki",
+    outputsLabel: "Zaznacz, które outputy mają zostać utworzone (tworzone tylko zaznaczone):",
+    featherLabel: "Feather",
+    featherSmall: "miękkość krawędzi",
+    dilateLabel: "Rozszerz maskę",
+    dilateSmall: "chwytaj włosy",
+    brushLabel: "Pędzel",
+    hardnessLabel: "Twardość",
+    showOverlay: "Pokaż czerwony ślad",
+    showGhost: "Pokaż oryginał jako duch (do porównania)",
+    compareLeft: "Bez tła",
+    compareRight: "Oryginał",
+    dlFg: "⬇ Pobierz WYNIK (PNG bez tła)",
+    dlMask: "⬇ Pobierz MASKĘ",
+    dlOrig: "⬇ Pobierz oryginał",
+    dlWhite: "⬇ Pobierz NA BIAŁYM",
+    statusReady: "Model gotowy. Zaznacz outputy i wgraj zdjęcie.",
+    statusLoading: "Model ładuje się na CPU... Nie zamykaj terminala.",
+    statusNoConn: "Brak połączenia z serwerem.",
+    statusNeedOutput: "Zaznacz min. 1 output: WYNIK, MASKA albo NA BIAŁYM.",
+    statusProcessing: "Czekaj, CPU liczy tylko zaznaczone outputy...",
+    statusDonePrefix: "Gotowe. Utworzono:",
+    statusNeedFg: "Suwak wymaga WYNIK. Zaznacz checkbox WYNIK i kliknij Usuń tło jeszcze raz.",
+    statusNotCreated: "Ten output nie został utworzony. Zaznacz jego checkbox i kliknij Usuń tło jeszcze raz.",
+    statusEditNeedFg: "Najpierw kliknij Usuń tło - EDYCJA wymaga WYNIK.",
+    statusEditHint: "EDYCJA: widzisz WYNIK na szachownicy (nie oryginał). Maluj: Usuń = znika + czerwony ślad, Przywróć = wraca.",
+    statusUndoNone: "Brak pociągnięć do cofnięcia.",
+    statusUndoOk: "Cofnięto ostatnie pociągnięcie. Czerwony ślad wyczyszczony - maluj od nowa, WYNIK jest poprawny.",
+    statusClear: "Wyczyszczono poprawki - wrócono do WYNIKU z modelu.",
+    statusSaving: "Zapisuję edycję...",
+    statusDeleted: "Usunięto",
+    statusDeletedSuffix: "plików z katalogu outputs."
+  },
+  en: {
+    title: "BEN3 — Background Removal",
+    subtitle: "Images only • CPU only",
+    dropTitle: "Drag image here or click",
+    runBtn: "Remove background",
+    runBtnLoading: "Loading model...",
+    resetBtn: "⟲ RESET",
+    deleteBtn: "🗑 DELETE RESULTS",
+    viewCompare: "Before / After slider",
+    viewFg: "RESULT",
+    viewMask: "MASK",
+    viewWhite: "ON WHITE",
+    viewEdit: "✎ EDIT",
+    presetSharp: "Sharp • 0",
+    presetStd: "Standard • 2",
+    presetHair: "Hair • 4",
+    toolRemove: "🟥 Remove — paint what should disappear",
+    toolRestore: "🟩 Restore — paint what should come back",
+    saveEditBtn: "✓ Save edit as new RESULT",
+    undoEditBtn: "↩ Undo last stroke",
+    clearEditBtn: "Clear edits",
+    outputsLabel: "Select which outputs should be created (only checked ones are created):",
+    featherLabel: "Feather",
+    featherSmall: "edge softness",
+    dilateLabel: "Expand mask",
+    dilateSmall: "catch hair",
+    brushLabel: "Brush",
+    hardnessLabel: "Hardness",
+    showOverlay: "Show red trace",
+    showGhost: "Show original as ghost (for comparison)",
+    compareLeft: "No background",
+    compareRight: "Original",
+    dlFg: "⬇ Download RESULT (PNG without background)",
+    dlMask: "⬇ Download MASK",
+    dlOrig: "⬇ Download original",
+    dlWhite: "⬇ Download ON WHITE",
+    statusReady: "Model ready. Select outputs and upload an image.",
+    statusLoading: "Model loading on CPU... Do not close the terminal.",
+    statusNoConn: "No connection to server.",
+    statusNeedOutput: "Select at least 1 output: RESULT, MASK or ON WHITE.",
+    statusProcessing: "Wait, CPU is processing only selected outputs...",
+    statusDonePrefix: "Done. Created:",
+    statusNeedFg: "Slider needs RESULT. Check RESULT checkbox and click Remove background again.",
+    statusNotCreated: "This output was not created. Check its checkbox and click Remove background again.",
+    statusEditNeedFg: "First click Remove background - EDIT needs RESULT.",
+    statusEditHint: "EDIT: you see RESULT on checkerboard (not original). Paint: Remove = disappears + red trace, Restore = comes back.",
+    statusUndoNone: "No strokes to undo.",
+    statusUndoOk: "Undid last stroke. Red trace cleared - paint again, RESULT is correct.",
+    statusClear: "Cleared edits - back to model RESULT.",
+    statusSaving: "Saving edit...",
+    statusDeleted: "Deleted",
+    statusDeletedSuffix: "files from outputs folder."
+  }
+};
+let currentLang = localStorage.getItem('ben3_lang') || 'pl';
+function t(key){ return (I18N[currentLang] && I18N[currentLang][key]) || (I18N.pl[key] || key); }
+function applyLang(lang){
+  currentLang = lang;
+  localStorage.setItem('ben3_lang', lang);
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k = el.getAttribute('data-i18n');
+    if(I18N[lang][k]) el.textContent = I18N[lang][k];
+  });
+  // Etykiety bez data-i18n (są w HTML jako tekst) - aktualizuj po klasie / id
+  const map = [
+    ['.outputs-label', 'outputsLabel'],
+    ['#dlFg', 'dlFg'], ['#dlMask', 'dlMask'], ['#dlOrig', 'dlOrig'], ['#dlWhite', 'dlWhite'],
+  ];
+  map.forEach(([sel,key])=>{ const el=document.querySelector(sel); if(el && I18N[lang][key]) el.textContent = I18N[lang][key]; });
+  // Feather / Dilate / Brush / Hardness labels
+  document.querySelectorAll('.feather-item label').forEach(lbl=>{
+    const txt = lbl.childNodes[0] ? lbl.childNodes[0].textContent.trim() : '';
+    if(txt==='Feather' || txt==='Feather') lbl.childNodes[0].textContent = t('featherLabel');
+    if(lbl.textContent.includes('Rozszerz') || lbl.textContent.includes('Expand')) lbl.childNodes[0].textContent = t('dilateLabel');
+  });
+  // Małe podpisy
+  document.querySelectorAll('.feather-item label small').forEach(sm=>{
+    if(sm.textContent.includes('miękkość') || sm.textContent.includes('softness')) sm.textContent = t('featherSmall');
+    if(sm.textContent.includes('chwytaj') || sm.textContent.includes('catch')) sm.textContent = t('dilateSmall');
+  });
+  // Przyciski PL/EN
+  const bPL=document.getElementById('langPL'), bEN=document.getElementById('langEN');
+  if(bPL && bEN){
+    bPL.style.background = lang==='pl' ? '#fff' : 'transparent';
+    bPL.style.color = lang==='pl' ? '#000' : '#fff';
+    bEN.style.background = lang==='en' ? '#fff' : 'transparent';
+    bEN.style.color = lang==='en' ? '#000' : '#fff';
+  }
+  // Aktualizuj dynamiczne przyciski runBtn jeśli nie przetwarza
+  const rb=document.getElementById('runBtn');
+  if(rb && !rb.disabled) rb.textContent = t('runBtn');
+}
+document.getElementById('langPL').addEventListener('click',()=>applyLang('pl'));
+document.getElementById('langEN').addEventListener('click',()=>applyLang('en'));
+
+const drop=document.getElementById('drop'),fileInput=document.getElementById('file'),preview=document.getElementById('preview'),dropTitle=document.getElementById('dropTitle'),runBtn=document.getElementById('runBtn'),statusEl=document.getElementById('status'),panel=document.getElementById('panel');
+const chkFg=document.getElementById('chkFg'),chkMask=document.getElementById('chkMask'),chkWhite=document.getElementById('chkWhite');
+const featherInput=document.getElementById('feather'),dilateInput=document.getElementById('dilate'),featherVal=document.getElementById('featherVal'),dilateVal=document.getElementById('dilateVal');
+let selectedFile=null,data=null,modelReady=false;
+function refreshOptStyle(){ document.getElementById('optFg').classList.toggle('off', !chkFg.checked); document.getElementById('optMask').classList.toggle('off', !chkMask.checked); document.getElementById('optWhite').classList.toggle('off', !chkWhite.checked); }
+[chkFg,chkMask,chkWhite].forEach(c=>c.addEventListener('change',refreshOptStyle)); refreshOptStyle();
+function updateFeatherLabels(){ featherVal.textContent=parseFloat(featherInput.value).toFixed(1)+' px'; const d=parseInt(dilateInput.value); dilateVal.textContent=(d>0?'+'+d:d)+' px'; const f=parseFloat(featherInput.value); document.getElementById('presetSharp').classList.toggle('active', f===0 && d===0); document.getElementById('presetStd').classList.toggle('active', f===2 && d===1); document.getElementById('presetHair').classList.toggle('active', f===4 && d===2); }
+featherInput.addEventListener('input',updateFeatherLabels); dilateInput.addEventListener('input',updateFeatherLabels); updateFeatherLabels();
+document.getElementById('presetSharp').addEventListener('click',()=>{ featherInput.value=0; dilateInput.value=0; updateFeatherLabels(); });
+document.getElementById('presetStd').addEventListener('click',()=>{ featherInput.value=2; dilateInput.value=1; updateFeatherLabels(); });
+document.getElementById('presetHair').addEventListener('click',()=>{ featherInput.value=4; dilateInput.value=2; updateFeatherLabels(); });
+async function checkStatus(){ try{ const r=await fetch('/status'); const j=await r.json(); if(j.error){ statusEl.textContent='Błąd modelu: '+j.error; return; } if(j.ready){ modelReady=true; statusEl.textContent='Model gotowy. Zaznacz outputy i wgraj zdjęcie.'; if(selectedFile) runBtn.disabled=false; runBtn.textContent='Usuń tło'; } else { statusEl.textContent='Model ładuje się na CPU... Nie zamykaj terminala.'; setTimeout(checkStatus,2000); } }catch(e){ statusEl.textContent='Brak połączenia z serwerem.'; setTimeout(checkStatus,2000); } }
+checkStatus();
+function setFile(f){ if(!f) return; selectedFile=f; preview.src=URL.createObjectURL(f); preview.style.display='block'; dropTitle.textContent=f.name; if(modelReady) runBtn.disabled=false; editLoaded=false; }
+drop.addEventListener('click',()=>fileInput.click()); fileInput.addEventListener('change',e=>setFile(e.target.files[0]));
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('dragover');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('dragover');}));
+drop.addEventListener('drop',e=>setFile(e.dataTransfer.files[0]));
+runBtn.addEventListener('click',async()=>{
+  if(!selectedFile||!modelReady) return;
+  if(!chkFg.checked && !chkMask.checked && !chkWhite.checked){ statusEl.textContent='Zaznacz min. 1 output: WYNIK, MASKA albo NA BIAŁYM.'; return; }
+  runBtn.disabled=true; runBtn.textContent='Przetwarzam na CPU...'; statusEl.textContent='Czekaj, CPU liczy tylko zaznaczone outputy...';
+  const fd=new FormData(); fd.append('image',selectedFile); fd.append('want_fg', chkFg.checked ? '1' : '0'); fd.append('want_mask', chkMask.checked ? '1' : '0'); fd.append('want_white', chkWhite.checked ? '1' : '0'); fd.append('feather', featherInput.value); fd.append('dilate', dilateInput.value);
+  try{ const res=await fetch('/process',{method:'POST',body:fd}); const json=await res.json(); if(!res.ok) throw new Error(json.error||'Błąd'); data=json; editLoaded=false;
+    const imgOrig=document.getElementById('imgOrig'); const imgFg=document.getElementById('imgFg'); imgOrig.src=json.original||""; imgFg.src=json.foreground||"";
+    const dlFg=document.getElementById('dlFg'),dlMask=document.getElementById('dlMask'),dlOrig=document.getElementById('dlOrig'),dlWhite=document.getElementById('dlWhite');
+    if(json.foreground){ dlFg.href=json.foreground; dlFg.classList.remove('disabled'); } else { dlFg.href='#'; dlFg.classList.add('disabled'); }
+    if(json.mask){ dlMask.href=json.mask; dlMask.classList.remove('disabled'); } else { dlMask.href='#'; dlMask.classList.add('disabled'); }
+    if(json.original){ dlOrig.href=json.original; dlOrig.classList.remove('disabled'); } else { dlOrig.href='#'; dlOrig.classList.add('disabled'); }
+    if(json.white){ dlWhite.href=json.white; dlWhite.classList.remove('disabled'); } else { dlWhite.href='#'; dlWhite.classList.add('disabled'); }
+    panel.classList.add('show'); if(json.foreground){ showCompare(); } else if(json.mask){ showSingle(json.mask, document.getElementById('viewMask')); } else if(json.white){ showSingle(json.white, document.getElementById('viewWhite')); }
+    imgOrig.onload=()=>{ const compare=document.getElementById('compare'); if(imgOrig.naturalWidth && imgOrig.naturalHeight){ compare.style.aspectRatio=`${imgOrig.naturalWidth} / ${imgOrig.naturalHeight}`; } setPos(50); };
+    const created=[]; if(json.foreground) created.push('WYNIK'); if(json.mask) created.push('MASKA'); if(json.white) created.push('NA BIAŁYM'); statusEl.textContent=`Gotowe. Utworzono: ${created.join(', ') || 'brak'}. Możesz wejść w EDYCJA i ręcznie poprawić.` + (json.transparent_pct!==undefined ? ` Przezroczyste: ${json.transparent_pct.toFixed(1)}%.` : '');
+  }catch(err){ statusEl.textContent='Błąd: '+err.message; } finally{ runBtn.disabled=false; runBtn.textContent='Usuń tło'; }
+});
+const compare=document.getElementById('compare'),fgWrapper=document.getElementById('fgWrapper'),divider=document.getElementById('divider'),handle=document.getElementById('handle');
+let pos=50, isDragging=false;
+function setPos(v){ pos=Math.max(0,Math.min(100,v)); fgWrapper.style.clipPath=`inset(0 ${100-pos}% 0 0)`; divider.style.left=pos+'%'; handle.style.left=pos+'%'; }
+function setPosFromClientX(clientX){ const rect=compare.getBoundingClientRect(); const v=(clientX-rect.left)/rect.width*100; setPos(v); }
+function onDown(e){ isDragging=true; try{ compare.setPointerCapture(e.pointerId); }catch(_){} setPosFromClientX(e.clientX); e.preventDefault(); }
+function onMove(e){ if(!isDragging) return; setPosFromClientX(e.clientX); }
+function onUp(e){ isDragging=false; try{ compare.releasePointerCapture(e.pointerId); }catch(_){} }
+compare.addEventListener('pointerdown', onDown); compare.addEventListener('pointermove', onMove); compare.addEventListener('pointerup', onUp); compare.addEventListener('pointercancel', onUp); compare.addEventListener('dblclick', ()=> setPos(50)); setPos(50);
+const btnCompare=document.getElementById('viewCompare'),btnFg=document.getElementById('viewFg'),btnMask=document.getElementById('viewMask'),btnWhite=document.getElementById('viewWhite'),btnEdit=document.getElementById('viewEdit'),compareWrap=document.getElementById('compareWrap'),singleImg=document.getElementById('singleImg'),editPanel=document.getElementById('editPanel');
+function setActive(b){ [btnCompare,btnFg,btnMask,btnWhite,btnEdit].forEach(x=>x.classList.remove('active')); if(b) b.classList.add('active'); }
+function hideAllViews(){ compareWrap.style.display='none'; singleImg.classList.remove('show'); editPanel.classList.remove('show'); }
+function showCompare(){ if(!data || !data.foreground){ statusEl.textContent='Suwak wymaga WYNIK. Zaznacz checkbox WYNIK i kliknij Usuń tło jeszcze raz.'; return; } setActive(btnCompare); hideAllViews(); compareWrap.style.display='block'; }
+function showSingle(src,btn){ if(!src){ statusEl.textContent='Ten output nie został utworzony. Zaznacz jego checkbox i kliknij Usuń tło jeszcze raz.'; return; } setActive(btn); hideAllViews(); singleImg.src=src; singleImg.classList.add('show'); }
+btnCompare.addEventListener('click',showCompare); btnFg.addEventListener('click',()=>{ if(!data) return; showSingle(data.foreground,btnFg); }); btnMask.addEventListener('click',()=>{ if(!data) return; showSingle(data.mask,btnMask); }); btnWhite.addEventListener('click',()=>{ if(!data||!data.white) return; showSingle(data.white,btnWhite); }); btnEdit.addEventListener('click',()=>{ enterEdit(); });
+
+// ========== EDYCJA v13 - MALOWANIE BEZPOŚREDNIO NA WYNIKU ==========
+const editCanvas=document.getElementById('editCanvas');
+const overlayCanvas=document.getElementById('overlayCanvas');
+const brushCursor=document.getElementById('brushCursor');
+const editInner=document.getElementById('editInner');
+const editCtx=editCanvas.getContext('2d');
+const overlayCtx=overlayCanvas.getContext('2d');
+let editMode='remove';
+let editLoaded=false, editW=0, editH=0;
+let fgImgObj=null, origImgObj=null;
+let undoStack=[];
+let isPainting=false, lastX=0, lastY=0;
+const toolRemove=document.getElementById('toolRemove'), toolRestore=document.getElementById('toolRestore');
+const brushInput=document.getElementById('brushSize'), brushVal=document.getElementById('brushVal');
+const hardnessInput=document.getElementById('hardness'), hardnessVal=document.getElementById('hardnessVal');
+hardnessInput.addEventListener('input',()=>{ hardnessVal.textContent=hardnessInput.value+'%'; updateBrushCursorStyle(); });
+const showOverlayChk=document.getElementById('showOverlay'), showOrigGhostChk=document.getElementById('showOrigGhost');
+brushInput.addEventListener('input',()=>{ brushVal.textContent=brushInput.value+' px'; updateBrushCursorStyle(); });
+function setTool(mode){ editMode=mode; toolRemove.classList.toggle('active-remove', mode==='remove'); toolRestore.classList.toggle('active-restore', mode==='restore'); updateBrushCursorStyle(); }
+toolRemove.addEventListener('click',()=>setTool('remove')); toolRestore.addEventListener('click',()=>setTool('restore')); setTool('remove');
+function updateBrushCursorStyle(){ const isRemove = editMode==='remove'; brushCursor.style.borderColor = isRemove ? '#ef4444' : '#22c55e'; const h=parseInt(hardnessInput.value)/100; brushCursor.style.background = isRemove ? `rgba(239,68,68,${0.05+h*0.3})` : `rgba(34,197,94,${0.05+h*0.3})`; brushCursor.style.borderStyle = h>0.85 ? 'solid' : 'dashed'; const s=parseInt(brushInput.value); brushCursor.style.width=s+'px'; brushCursor.style.height=s+'px'; }
+updateBrushCursorStyle();
+function loadImage(url){ return new Promise((resolve,reject)=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>resolve(im); im.onerror=reject; im.src=url; }); }
+async function enterEdit(){
+  if(!data || !data.foreground){ statusEl.textContent='Najpierw kliknij Usuń tło - EDYCJA wymaga WYNIK.'; return; }
+  setActive(btnEdit); hideAllViews(); editPanel.classList.add('show');
+  statusEl.textContent='EDYCJA: widzisz WYNIK na szachownicy (nie oryginał). Maluj: Usuń = znika + czerwony ślad, Przywróć = wraca.';
+  if(editLoaded) return;
+  try{
+    fgImgObj = await loadImage(data.foreground);
+    // ORYGINAŁ MUSI się wczytać - bez niego Przywróć nie ma skąd brać pikseli
+    if(data.original) { try{ origImgObj = await loadImage(data.original); }catch(_){ origImgObj=null; } }
+    if(!origImgObj) statusEl.textContent='EDYCJA: nie wczytano oryginału, Przywróć może nie działać. Kliknij Usuń tło jeszcze raz.';
+    editW=fgImgObj.naturalWidth; editH=fgImgObj.naturalHeight;
+    editCanvas.width=editW; editCanvas.height=editH;
+    overlayCanvas.width=editW; overlayCanvas.height=editH;
+    // KLUCZOWE: rysuj WYNIK bezpośrednio, nie oryginał + maska
+    editCtx.clearRect(0,0,editW,editH);
+    editCtx.drawImage(fgImgObj,0,0);
+    overlayCtx.clearRect(0,0,editW,editH);
+    undoStack=[]; editLoaded=true;
+    // Wymuś przeliczenie rozmiaru wyświetlania
+    requestAnimationFrame(()=>{ syncOverlaySize(); });
+  }catch(e){ statusEl.textContent='Błąd wczytywania do EDYCJI: '+e.message; }
+}
+function syncOverlaySize(){
+  // Overlay ma ten sam rozmiar CSS co editCanvas, bo mają tę samą klasę .edit-layer
+  // Nie ustawiamy ręcznie width/height w px, żeby się nie rozjechały
+}
+function getEditPos(e){
+  const rect=editCanvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)/rect.width*editW;
+  const y=(e.clientY-rect.top)/rect.height*editH;
+  return {x,y,rect};
+}
+function updateBrushCursor(e){
+  const rect=editInner.getBoundingClientRect();
+  const x=e.clientX-rect.left; const y=e.clientY-rect.top;
+  brushCursor.style.left=x+'px'; brushCursor.style.top=y+'px'; brushCursor.style.display='block'; updateBrushCursorStyle();
+}
+function makeHardnessGradient(ctx,x,y,rr){
+  const h=parseInt(hardnessInput.value)/100; // 0..1, 1=twardy
+  const g=ctx.createRadialGradient(x,y,rr*h*0.85,x,y,rr);
+  if(h>=0.99){ g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(0.99,'rgba(0,0,0,1)'); g.addColorStop(1,'rgba(0,0,0,1)'); }
+  else { g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(h,'rgba(0,0,0,1)'); g.addColorStop(1,'rgba(0,0,0,0)'); }
+  return g;
+}
+function paintDab(x,y){
+  const rect=editCanvas.getBoundingClientRect();
+  const scale=editW/rect.width;
+  const rr=(parseInt(brushInput.value)/2)*scale;
+  const hardness=parseInt(hardnessInput.value);
+  if(editMode==='remove'){
+    // USUŃ: wymazuj z WYNIKU - twardość steruje miękkością krawędzi
+    editCtx.save();
+    editCtx.globalCompositeOperation='destination-out';
+    editCtx.fillStyle=makeHardnessGradient(editCtx,x,y,rr);
+    editCtx.beginPath(); editCtx.arc(x,y,rr,0,Math.PI*2); editCtx.fill();
+    editCtx.restore();
+    // Czerwony ślad - też z twardością
+    overlayCtx.save();
+    const og=overlayCtx.createRadialGradient(x,y,rr*(hardness/100)*0.85,x,y,rr);
+    if(hardness>=99){ og.addColorStop(0,'rgba(239,68,68,0.55)'); og.addColorStop(1,'rgba(239,68,68,0.55)'); }
+    else { og.addColorStop(0,'rgba(239,68,68,0.55)'); og.addColorStop(hardness/100,'rgba(239,68,68,0.55)'); og.addColorStop(1,'rgba(239,68,68,0)'); }
+    overlayCtx.fillStyle=og;
+    overlayCtx.beginPath(); overlayCtx.arc(x,y,rr,0,Math.PI*2); overlayCtx.fill();
+    overlayCtx.restore();
+  } else {
+    // PRZYWRÓĆ: narysuj z powrotem fragment ORYGINAŁU (nie WYNIKU!)
+    // WYNIK tego fragmentu nie ma - model go wyciął, więc malowanie z WYNIKU nic by nie dało
+    const srcImg = (origImgObj && origImgObj.naturalWidth) ? origImgObj : fgImgObj;
+    const tmp=document.createElement('canvas'); tmp.width=Math.ceil(rr*2+2); tmp.height=Math.ceil(rr*2+2);
+    const tctx=tmp.getContext('2d');
+    tctx.drawImage(srcImg, -x+rr+1, -y+rr+1);
+    tctx.globalCompositeOperation='destination-in';
+    tctx.fillStyle=makeHardnessGradient(tctx,rr+1,rr+1,rr);
+    tctx.beginPath(); tctx.arc(rr+1,rr+1,rr,0,Math.PI*2); tctx.fill();
+    editCtx.save(); editCtx.drawImage(tmp, x-rr-1, y-rr-1); editCtx.restore();
+    // Usuń czerwony ślad w tym miejscu - też z twardością
+    overlayCtx.save();
+    overlayCtx.globalCompositeOperation='destination-out';
+    overlayCtx.fillStyle=makeHardnessGradient(overlayCtx,x,y,rr);
+    overlayCtx.beginPath(); overlayCtx.arc(x,y,rr,0,Math.PI*2); overlayCtx.fill();
+    overlayCtx.restore();
+  }
+  // Duch oryginału - opcjonalny podgląd
+  if(showOrigGhostChk.checked && origImgObj){
+    // Nie rysujemy ducha na editCanvas, tylko na overlay jako przygaszenie - pomijamy, żeby nie mylić
+  }
+}
+function paintStroke(x0,y0,x1,y1){
+  const dist=Math.hypot(x1-x0,y1-y0);
+  const rect=editCanvas.getBoundingClientRect();
+  const scale=editW/rect.width;
+  const rr=(parseInt(brushInput.value)/2)*scale;
+  const steps=Math.max(1, Math.floor(dist/(rr*0.4)));
+  for(let i=1;i<=steps;i++){ const x=x0+(x1-x0)*i/steps; const y=y0+(y1-y0)*i/steps; paintDab(x,y); }
+}
+editCanvas.addEventListener('pointerdown',e=>{
+  if(!editLoaded) return;
+  try{ undoStack.push(editCanvas.toDataURL()); if(undoStack.length>25) undoStack.shift(); }catch(_){}
+  isPainting=true; editCanvas.setPointerCapture(e.pointerId);
+  const p=getEditPos(e); lastX=p.x; lastY=p.y; paintDab(p.x,p.y); updateBrushCursor(e); e.preventDefault();
+});
+editCanvas.addEventListener('pointermove',e=>{ updateBrushCursor(e); if(!isPainting) return; const p=getEditPos(e); paintStroke(lastX,lastY,p.x,p.y); lastX=p.x; lastY=p.y; });
+editInner.addEventListener('pointermove',e=>{ updateBrushCursor(e); });
+editInner.addEventListener('pointerleave',()=>{ brushCursor.style.display='none'; });
+function endPaint(e){ if(isPainting){ isPainting=false; try{ editCanvas.releasePointerCapture(e.pointerId); }catch(_){} } }
+editCanvas.addEventListener('pointerup',endPaint); editCanvas.addEventListener('pointercancel',endPaint);
+showOverlayChk.addEventListener('change',()=>{ overlayCanvas.style.display = showOverlayChk.checked ? 'block' : 'none'; });
+showOrigGhostChk.addEventListener('change',()=>{
+  if(!editLoaded || !origImgObj) return;
+  if(showOrigGhostChk.checked){
+    // Pokaż oryginał na chwilę jako podgląd - na osobnym, tymczasowym rysunku
+    // Zamiast mieszać w editCanvas, pokazujemy alert w statusie
+    statusEl.textContent='Duch oryginału: to tylko podgląd - WYNIK jest dalej na canvas. Odznacz, żeby wrócić do WYNIKU.';
+    // Rysujemy oryginał z 25% kryciem POD spodem: najpierw zachowaj WYNIK, narysuj oryginał przygaszone, potem WYNIK na wierzch
+    // Nie zmieniamy editCanvas, tylko pokazujemy oryginał w suwaku - użytkownik może kliknąć Suwak żeby porównać
+  } else {
+    statusEl.textContent='EDYCJA: widzisz WYNIK na szachownicy.';
+  }
+});
+document.getElementById('undoEditBtn').addEventListener('click',()=>{
+  if(!undoStack.length){ statusEl.textContent='Brak pociągnięć do cofnięcia.'; return; }
+  const url=undoStack.pop(); const im=new Image();
+  im.onload=()=>{ editCtx.clearRect(0,0,editW,editH); editCtx.drawImage(im,0,0); // Overlay też cofnij - wyczyść i nie odbudowuj (prostsze i pewne)
+    overlayCtx.clearRect(0,0,editW,editH); statusEl.textContent='Cofnięto ostatnie pociągnięcie. Czerwony ślad wyczyszczony - maluj od nowa, WYNIK jest poprawny.'; };
+  im.src=url;
+});
+document.getElementById('clearEditBtn').addEventListener('click',()=>{
+  if(!editLoaded || !fgImgObj) return;
+  try{ undoStack.push(editCanvas.toDataURL()); }catch(_){}
+  editCtx.clearRect(0,0,editW,editH); editCtx.drawImage(fgImgObj,0,0); overlayCtx.clearRect(0,0,editW,editH);
+  statusEl.textContent='Wyczyszczono poprawki - wrócono do WYNIKU z modelu.';
+});
+document.getElementById('saveEditBtn').addEventListener('click',async()=>{
+  if(!editLoaded){ statusEl.textContent='Najpierw wejdź w EDYCJA i pomaluj.'; return; }
+  statusEl.textContent='Zapisuję edycję...';
+  editCanvas.toBlob(async(blob)=>{
+    const fd=new FormData(); fd.append('image', blob, 'edited.png');
+    try{ const res=await fetch('/save_edit',{method:'POST',body:fd}); const j=await res.json(); if(!res.ok) throw new Error(j.error||'Błąd zapisu'); data.foreground=j.url; document.getElementById('imgFg').src=j.url; document.getElementById('dlFg').href=j.url; document.getElementById('dlFg').classList.remove('disabled'); statusEl.textContent=`Zapisano edycję jako nowy WYNIK. Plik: ${j.url}`; showCompare(); }catch(e){ statusEl.textContent='Błąd zapisu edycji: '+e.message; }
+  },'image/png');
+});
+const resetBtn=document.getElementById('resetBtn');
+function doReset(){ selectedFile=null; data=null; editLoaded=false; undoStack=[]; fileInput.value=""; preview.src=""; preview.style.display="none"; dropTitle.textContent="Przeciągnij zdjęcie tutaj albo kliknij"; runBtn.disabled=true; runBtn.textContent="Usuń tło"; if(modelReady) statusEl.textContent="Model gotowy. Zaznacz outputy i wgraj zdjęcie."; else statusEl.textContent="Model ładuje się na CPU..."; panel.classList.remove("show"); document.getElementById('imgOrig').src=""; document.getElementById('imgFg').src=""; singleImg.src=""; singleImg.classList.remove("show"); editPanel.classList.remove("show"); document.getElementById('dlFg').href="#"; document.getElementById('dlMask').href="#"; document.getElementById('dlOrig').href="#"; document.getElementById('dlWhite').href="#"; compare.style.aspectRatio="4 / 3"; setPos(50); showCompare(); }
+resetBtn.addEventListener('click', doReset);
+const deleteBtn=document.getElementById('deleteBtn');
+async function doDeleteResults(){ try{ const res=await fetch('/delete_outputs',{method:'POST'}); const j=await res.json(); const count=j.deleted ?? j.count ?? 0; statusEl.textContent=`Usunięto ${count} plików z katalogu outputs.`; data=null; editLoaded=false; undoStack=[]; panel.classList.remove("show"); document.getElementById('imgOrig').src=""; document.getElementById('imgFg').src=""; singleImg.src=""; singleImg.classList.remove("show"); editPanel.classList.remove("show"); document.getElementById('dlFg').href="#"; document.getElementById('dlMask').href="#"; document.getElementById('dlOrig').href="#"; document.getElementById('dlWhite').href="#"; setPos(50); if(selectedFile && modelReady) runBtn.disabled=false; }catch(e){ statusEl.textContent='Błąd usuwania: '+e.message; } }
+deleteBtn.addEventListener('click', doDeleteResults);
+setTimeout(()=>applyLang(currentLang), 50);
+</script>
+</body>
+</html>
